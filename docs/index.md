@@ -4,6 +4,8 @@
 
 ## What it does
 
+![The PolaronMBPTWorkChain: three DFT+U relaxations, then Yambo GW/BSE](assets/workflow.svg)
+
 The workflow is designed to obtain a polaron: an extra electron localized on one atom, with the lattice distorted around it. A typical case is an H atom adsorbed on top of an oxide slab, which donates one electron to the slab. Stage 1 is what makes the polaron form, as explained in [Concepts](concepts.md#how-the-polaron-is-formed).
 
 

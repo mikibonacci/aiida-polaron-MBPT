@@ -1,5 +1,7 @@
 # Concepts
 
+![The PolaronMBPTWorkChain: three DFT+U relaxations, then Yambo GW/BSE](assets/workflow.svg)
+
 ```
 structure ──► relax_1 ──► relax_2 ──► relax_3 ──► YamboWorkflow
               U initial   U final     U final     SCF → NSCF → GW/QP → BSE
