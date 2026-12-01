@@ -2,8 +2,8 @@
 
 `aiida-polaron-MBPT` provides an AiiDA workflow for a staged polaron/MBPT calculation:
 
-1. DFT+U ionic relaxation at Gamma.
-2. A second DFT+U ionic relaxation with changed U values, restarting from the first calculation's stored wavefunctions.
+1. DFT+U ionic relaxation on a coarse k-point mesh (`kpoints_coarse`, 1x1x1 by default; Gamma-only with `set_gamma_only`, on by default).
+2. A second DFT+U ionic relaxation on the same coarse mesh with changed U values, restarting from the first calculation's stored wavefunctions.
 3. A third DFT+U ionic relaxation with the second U values and a refined k-point mesh.
 4. A DFT-only `YamboWorkflow` containing SCF, NSCF, GW, QP, and BSE, with BSE run on top of GW/QP results.
 

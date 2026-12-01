@@ -190,8 +190,8 @@ def main():
     preprocessing_code = orm.load_code("p2y-5.3.0-gcc@corvina-direct")
     pseudo_family = "SSSP/1.3/PBE/efficiency"
 
-    gamma = orm.KpointsData()
-    gamma.set_kpoints_mesh((1, 1, 1))
+    coarse = orm.KpointsData()
+    coarse.set_kpoints_mesh((1, 1, 1))
 
     final_mesh = orm.KpointsData()
     final_mesh.set_kpoints_mesh((2, 2, 2))
@@ -202,7 +202,10 @@ def main():
     builder.pseudo_family = orm.Str(pseudo_family)
     builder.yambo_code = yambo_code
     builder.yambo_preprocessing_code = preprocessing_code
-    builder.kpoints_gamma = gamma
+    # Coarse mesh for relax_1 and relax_2 (1x1x1 is also the default). With
+    # set_gamma_only=True (the default) they run with K_POINTS gamma.
+    builder.kpoints_coarse = coarse
+    builder.set_gamma_only = orm.Bool(True)
     builder.kpoints_relax3 = final_mesh
     builder.kpoints_yambo = final_mesh
     builder.max_force_threshold = orm.Float(0.2)

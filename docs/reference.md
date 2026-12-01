@@ -15,7 +15,8 @@ Entry point: `polaron_mbpt` in the `aiida.workflows` group, class `aiida_polaron
 | `hubbard_u_final` | `Dict` | yes | U values for `relax_2` and `relax_3`. |
 | `hubbard_projectors` | `Str` | no | Default `atomic`. |
 | `hubbard_formulation` | `Str` | no | Default `dudarev`. |
-| `kpoints_gamma` | `KpointsData` | yes | Mesh for `relax_1` and `relax_2`. |
+| `kpoints_coarse` | `KpointsData` | no | Mesh for `relax_1` and `relax_2`. Default: 1×1×1. |
+| `set_gamma_only` | `Bool` | no | Default `True`. Sets `GAMMA_ONLY` in `relax_1.pw.settings` and `relax_2.pw.settings` (`K_POINTS gamma`). Requires `kpoints_coarse` to be 1×1×1 without offset; it overrides any `GAMMA_ONLY` already in those settings. |
 | `kpoints_relax3` | `KpointsData` | yes | Mesh for `relax_3`. |
 | `kpoints_yambo` | `KpointsData` | no | Mesh for Yambo SCF/NSCF. Default: `kpoints_relax3`. |
 | `max_force_threshold` | `Float` | no | Warning threshold, eV/Å. Default 0.2. |

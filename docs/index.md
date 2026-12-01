@@ -9,7 +9,7 @@
 The workflow is designed to obtain a polaron: an extra electron localized on one atom, with the lattice distorted around it. A typical case is an H atom adsorbed on top of an oxide slab, which donates one electron to the slab. Stage 1 is what makes the polaron form, as explained in [Concepts](concepts.md#how-the-polaron-is-formed).
 
 
-1. DFT+U relaxation at Gamma, with the initial Hubbard U values. A much larger U on selected atoms localizes the extra electrons there, so that the polaron forms.
+1. DFT+U relaxation on a coarse k-point mesh (by default a single Γ point), with the initial Hubbard U values. A much larger U on selected atoms localizes the extra electrons there, so that the polaron forms.
 2. A second relaxation with the final Hubbard U values. It restarts from the wavefunctions of stage 1, so the electrons stay localized.
 3. A third relaxation with the final U values and a refined k-point mesh.
 4. A DFT-only `YamboWorkflow` (SCF, NSCF, GW, QP, BSE), with the BSE run on top of the GW/QP results.

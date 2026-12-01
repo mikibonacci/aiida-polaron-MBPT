@@ -18,12 +18,10 @@ builder.yambo_code = orm.load_code("yambo@cluster")
 builder.yambo_preprocessing_code = orm.load_code("p2y@cluster")
 builder.pseudo_family = orm.Str("PseudoDojo/0.4/PBE/SR/standard/upf")
 
-gamma = orm.KpointsData()
-gamma.set_kpoints_mesh((1, 1, 1))
 refined = orm.KpointsData()
 refined.set_kpoints_mesh((2, 2, 2))
-builder.kpoints_gamma = gamma
 builder.kpoints_relax3 = refined
+# relax_1 and relax_2 use kpoints_coarse (default 1x1x1) with set_gamma_only=True (default).
 
 builder.hubbard_u_initial = orm.Dict(dict={"Ti1": {"manifold": "3d", "value": 3.5}})
 builder.hubbard_u_final = orm.Dict(dict={"Ti1": {"manifold": "3d", "value": 3.5}})
@@ -36,6 +34,22 @@ for stage in ("relax_1", "relax_2", "relax_3"):
 
 node = submit(builder)
 ```
+
+## K-points for the first two relaxations
+
+`relax_1` and `relax_2` use `kpoints_coarse`, which defaults to a 1×1×1 mesh, so you can leave it out. By default `set_gamma_only` is `True`, and the workflow sets `GAMMA_ONLY` in `relax_1.pw.settings` and `relax_2.pw.settings` so that QE runs with `K_POINTS gamma`.
+
+```python
+# Gamma-only (the default): nothing to set.
+
+# Another coarse mesh, without the Gamma-only routines:
+coarse = orm.KpointsData()
+coarse.set_kpoints_mesh((2, 2, 1))
+builder.kpoints_coarse = coarse
+builder.set_gamma_only = orm.Bool(False)
+```
+
+`set_gamma_only = True` needs a 1×1×1 mesh without offset; the workflow refuses to start otherwise. Other entries of `relax_N.pw.settings` (for example `cmdline`) are kept, and only `GAMMA_ONLY` is set from the workflow input. If `GAMMA_ONLY` is already in those settings, it is overridden and a `WARNING` is written in the process report. See [Concepts](concepts.md#coarse-mesh-and-gamma-only).
 
 ## Hubbard U
 

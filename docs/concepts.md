@@ -5,7 +5,7 @@
 ```
 structure ──► relax_1 ──► relax_2 ──► relax_3 ──► YamboWorkflow
               U initial   U final     U final     SCF → NSCF → GW/QP → BSE
-              Gamma       Gamma       refined k   (on relax_3 structure)
+              coarse k    coarse k    refined k   (on relax_3 structure)
                  └─wavefunctions─┘
 ```
 
@@ -40,12 +40,22 @@ If the relaxation parameters are not spin-polarized, the workflow does not stop,
 
 | Stage | U values | k-points | Notes |
 |---|---|---|---|
-| `relax_1` | `hubbard_u_initial` | `kpoints_gamma` | Much larger U on the atoms that should host the electrons. This is where the polaron forms. |
-| `relax_2` | `hubbard_u_final` | `kpoints_gamma` | Restarts from the stored wavefunctions of `relax_1`, keeping the electron localized. |
+| `relax_1` | `hubbard_u_initial` | `kpoints_coarse` | Much larger U on the atoms that should host the electrons. This is where the polaron forms. |
+| `relax_2` | `hubbard_u_final` | `kpoints_coarse` | Restarts from the stored wavefunctions of `relax_1`, keeping the electron localized. |
 | `relax_3` | `hubbard_u_final` | `kpoints_relax3` | Refined mesh. Its structure feeds Yambo. |
 | `yambo` | none (DFT only) | `kpoints_yambo` | `YamboWorkflow`: SCF, NSCF, GW, QP, then BSE on top of GW/QP. |
 
 The final structure is returned as `final_structure`.
+
+## Coarse mesh and Gamma-only
+
+`relax_1` and `relax_2` use `kpoints_coarse`, a 1×1×1 mesh unless you give another one. A polaron needs a large cell, where a single k-point is usually enough for the relaxations, and a refined mesh is only used from `relax_3` on.
+
+By default (`set_gamma_only = True`) the workflow also sets `GAMMA_ONLY = True` in the `pw.settings` of `relax_1` and `relax_2`, so that Quantum ESPRESSO runs with `K_POINTS gamma`. This uses the Γ-point routines, with real wavefunctions, which are faster and use less memory on large cells. It requires `kpoints_coarse` to be a 1×1×1 mesh without offset. Otherwise the workflow refuses to start, with a message that says so.
+
+- The workflow input always wins. It is merged into the settings you give in `relax_N.pw.settings`: all your other settings are kept, and only `GAMMA_ONLY` is set. If `GAMMA_ONLY` is already there, it is replaced and a `WARNING` is written in the process report.
+- With `set_gamma_only = False`, `kpoints_coarse` can be any mesh (for example 2×2×1), and `relax_1` and `relax_2` run with `K_POINTS automatic`. `GAMMA_ONLY` is then set to `False` in their settings.
+- `relax_3` is never Γ-only: it uses `kpoints_relax3` and its own settings, and does not restart from the earlier stages.
 
 ## Why `PwBaseWorkChain`
 

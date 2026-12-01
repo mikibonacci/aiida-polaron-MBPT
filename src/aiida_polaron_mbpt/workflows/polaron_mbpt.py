@@ -16,6 +16,14 @@ from aiida_quantumespresso.data.hubbard_structure import HubbardStructureData
 from aiida_quantumespresso.workflows.pw.base import PwBaseWorkChain
 
 
+def _default_coarse_mesh() -> orm.KpointsData:
+    """Return the default coarse mesh: a single, unshifted k-point (1x1x1)."""
+
+    kpoints = orm.KpointsData()
+    kpoints.set_kpoints_mesh((1, 1, 1))
+    return kpoints
+
+
 def _get_yambo_workflow():
     """Import Yambo lazily because the current local plugin loads an AiiDA profile at import time."""
 
@@ -160,7 +168,22 @@ class PolaronMBPTWorkChain(WorkChain):
             help="Hubbard formulation for the QE HUBBARD card.",
         )
 
-        spec.input("kpoints_gamma", valid_type=orm.KpointsData, help="Gamma-only mesh for the first two relaxations.")
+        spec.input(
+            "kpoints_coarse",
+            valid_type=orm.KpointsData,
+            default=_default_coarse_mesh,
+            help="Coarse mesh for the first two relaxations (default: 1x1x1).",
+        )
+        spec.input(
+            "set_gamma_only",
+            valid_type=orm.Bool,
+            default=lambda: orm.Bool(True),
+            help=(
+                "Set `GAMMA_ONLY` in the `pw.settings` of `relax_1` and `relax_2` (K_POINTS gamma). "
+                "It requires `kpoints_coarse` to be a 1x1x1 mesh without offset. The value of this input "
+                "overrides any `GAMMA_ONLY` already present in `relax_N.pw.settings`."
+            ),
+        )
         spec.input("kpoints_relax3", valid_type=orm.KpointsData, help="Mesh for the third relaxation.")
         spec.input(
             "kpoints_yambo",
@@ -220,6 +243,8 @@ class PolaronMBPTWorkChain(WorkChain):
             },
         )
 
+        spec.inputs.validator = cls._validate_inputs
+
         spec.outline(
             cls.run_relax_1,
             cls.inspect_relax_1,
@@ -267,6 +292,43 @@ class PolaronMBPTWorkChain(WorkChain):
             "ERROR_RELAX_3_STRUCTURE_CHANGED",
             message="The stage-3 structure moved beyond the configured threshold.",
         )
+
+    @staticmethod
+    def _validate_inputs(inputs, _port_namespace) -> str | None:
+        """Check that `set_gamma_only` is compatible with `kpoints_coarse`."""
+
+        set_gamma_only = inputs.get("set_gamma_only")
+        if set_gamma_only is not None and not set_gamma_only.value:
+            return None
+
+        kpoints = inputs.get("kpoints_coarse")
+        if kpoints is None:  # the default 1x1x1 mesh is used
+            return None
+        try:
+            mesh, offset = kpoints.get_kpoints_mesh()
+        except AttributeError:
+            return "`set_gamma_only` requires `kpoints_coarse` to be a mesh, not an explicit k-point list."
+        if tuple(mesh) != (1, 1, 1) or any(offset):
+            return (
+                "`set_gamma_only` requires `kpoints_coarse` to be a 1x1x1 mesh without offset; "
+                f"got mesh {list(mesh)} and offset {list(offset)}. Use a 1x1x1 mesh or set `set_gamma_only` to False."
+            )
+        return None
+
+    @staticmethod
+    def _merge_gamma_only(settings: dict[str, Any], gamma_only: bool) -> tuple[dict[str, Any], bool]:
+        """Return a copy of ``settings`` with ``GAMMA_ONLY`` set, and whether it was already present.
+
+        Other entries are kept. The QE plugin upper-cases the keys, so any case variant of an existing
+        `gamma_only` key is replaced to avoid duplicates.
+        """
+
+        merged = deepcopy(settings)
+        existing = [key for key in merged if key.upper() == "GAMMA_ONLY"]
+        for key in existing:
+            del merged[key]
+        merged["GAMMA_ONLY"] = bool(gamma_only)
+        return merged, bool(existing)
 
     @staticmethod
     def _set_relax_parameters(parameters: dict[str, Any], restart: bool) -> orm.Dict:
@@ -334,8 +396,13 @@ class PolaronMBPTWorkChain(WorkChain):
         kpoints: orm.KpointsData,
         restart: bool = False,
         parent_folder: orm.RemoteData | None = None,
+        apply_gamma_only: bool = False,
     ) -> AttributeDict:
-        """Build one child ``PwBaseWorkChain`` input dictionary."""
+        """Build one child ``PwBaseWorkChain`` input dictionary.
+
+        If ``apply_gamma_only`` is true, the workflow input ``set_gamma_only`` is merged into the user's
+        ``pw.settings`` (as ``GAMMA_ONLY``) and wins over any value already there.
+        """
 
         inputs = self.exposed_inputs(PwBaseWorkChain, namespace=namespace)
         inputs.pw.structure = structure
@@ -343,6 +410,15 @@ class PolaronMBPTWorkChain(WorkChain):
         inputs.pw.pseudos = self._pseudos(structure)
         inputs.kpoints = kpoints
         inputs.pw.parameters = self._set_relax_parameters(inputs.pw.parameters.get_dict(), restart=restart)
+        if apply_gamma_only:
+            user_settings = inputs.pw.settings.get_dict() if "settings" in inputs.pw else {}
+            settings, was_set = self._merge_gamma_only(user_settings, self.inputs.set_gamma_only.value)
+            if was_set:
+                self.report(
+                    f"WARNING: {namespace}.pw.settings already contains `gamma_only`; it is overridden by the "
+                    f"workflow input `set_gamma_only` = {self.inputs.set_gamma_only.value}"
+                )
+            inputs.pw.settings = orm.Dict(dict=settings)
         # Preserve remote folders so stage two can read stage one's wavefunctions.
         inputs.clean_workdir = orm.Bool(False)
         inputs.metadata.call_link_label = namespace
@@ -359,7 +435,7 @@ class PolaronMBPTWorkChain(WorkChain):
         return node.outputs.output_structure if "output_structure" in node.outputs else None
 
     def run_relax_1(self):
-        """Submit the first Gamma-only DFT+U relaxation."""
+        """Submit the first DFT+U relaxation (coarse mesh, optionally Gamma-only)."""
 
         for namespace in ("relax_1", "relax_2", "relax_3"):
             parameters = self.inputs[namespace]["pw"]["parameters"].get_dict()
@@ -374,7 +450,7 @@ class PolaronMBPTWorkChain(WorkChain):
         )
         running = self.submit(
             PwBaseWorkChain,
-            **self._relax_inputs("relax_1", structure, self.inputs.kpoints_gamma),
+            **self._relax_inputs("relax_1", structure, self.inputs.kpoints_coarse, apply_gamma_only=True),
         )
         self.report(f"submitted first DFT+U relaxation PwBaseWorkChain<{running.pk}>")
         return ToContext(relax_1=running)
@@ -406,9 +482,10 @@ class PolaronMBPTWorkChain(WorkChain):
             **self._relax_inputs(
                 "relax_2",
                 structure,
-                self.inputs.kpoints_gamma,
+                self.inputs.kpoints_coarse,
                 restart=True,
                 parent_folder=self.ctx.relax_1.outputs.remote_folder,
+                apply_gamma_only=True,
             ),
         )
         self.report(f"submitted wavefunction-restart DFT+U relaxation PwBaseWorkChain<{running.pk}>")

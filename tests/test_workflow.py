@@ -77,3 +77,32 @@ def test_spin_polarization_warnings():
     assert "not spin-polarized" in check("relax_1", {"SYSTEM": {"ecutwfc": 80.0}})[0]
     assert "nonzero starting_magnetization" in check("relax_1", {"SYSTEM": {"nspin": 2}})[0]
     assert check("relax_1", {"SYSTEM": {"nspin": 2, "starting_magnetization": {"Ti1": 0.0}}})
+
+
+def test_merge_gamma_only_keeps_other_settings():
+    merge = PolaronMBPTWorkChain._merge_gamma_only
+
+    merged, was_set = merge({"cmdline": ["-nk", "2"]}, True)
+    assert merged == {"cmdline": ["-nk", "2"], "GAMMA_ONLY": True}
+    assert was_set is False
+
+    # an existing value in any case is overridden, without duplicates
+    merged, was_set = merge({"gamma_only": False, "cmdline": ["-nk", "2"]}, True)
+    assert merged == {"cmdline": ["-nk", "2"], "GAMMA_ONLY": True}
+    assert was_set is True
+
+
+def test_gamma_only_validation():
+    validate = PolaronMBPTWorkChain._validate_inputs
+
+    def mesh(*args, offset=(0.0, 0.0, 0.0)):
+        kpoints = orm.KpointsData()
+        kpoints.set_kpoints_mesh(args, offset=offset)
+        return kpoints
+
+    assert validate({}, None) is None  # defaults: 1x1x1 mesh and set_gamma_only=True
+    assert validate({"kpoints_coarse": mesh(1, 1, 1)}, None) is None
+    assert "1x1x1" in validate({"kpoints_coarse": mesh(2, 2, 1)}, None)
+    assert "1x1x1" in validate({"kpoints_coarse": mesh(1, 1, 1, offset=(0.5, 0.5, 0.5))}, None)
+    # a larger coarse mesh is fine if Gamma-only is switched off
+    assert validate({"kpoints_coarse": mesh(2, 2, 1), "set_gamma_only": orm.Bool(False)}, None) is None

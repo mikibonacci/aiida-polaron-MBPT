@@ -24,13 +24,13 @@
 <line x1="572" y1="285.0" x2="618" y2="285.0" stroke="#6B747D" stroke-width="2" marker-end="url(#ar)"/>
 <line x1="862" y1="285.0" x2="908" y2="285.0" stroke="#6B747D" stroke-width="2" marker-end="url(#ar)"/>
 <text x="56" y="208" font-size="14" font-weight="400" fill="#22262B">DFT+U ionic relaxation</text>
-<text x="56" y="227" font-size="14" font-weight="400" fill="#22262B">k-points: Γ only</text>
+<text x="56" y="227" font-size="14" font-weight="400" fill="#22262B">k-points: coarse (Γ)</text>
 <text x="56" y="256" font-size="14" font-weight="700" fill="#22262B">U initial</text>
 <text x="56" y="275" font-size="14" font-weight="400" fill="#22262B">much larger on the candidate</text>
 <text x="56" y="294" font-size="14" font-weight="400" fill="#22262B">kind (e.g. 10 eV), physical U</text>
 <text x="56" y="313" font-size="14" font-weight="400" fill="#22262B">on all other sites</text>
 <text x="346" y="208" font-size="14" font-weight="400" fill="#22262B">DFT+U ionic relaxation</text>
-<text x="346" y="227" font-size="14" font-weight="400" fill="#22262B">k-points: Γ only</text>
+<text x="346" y="227" font-size="14" font-weight="400" fill="#22262B">k-points: coarse (Γ)</text>
 <text x="346" y="256" font-size="14" font-weight="700" fill="#22262B">U final</text>
 <text x="346" y="275" font-size="14" font-weight="400" fill="#22262B">physical U on every kind</text>
 <text x="346" y="294" font-size="14" font-weight="400" fill="#22262B">(e.g. 3.5 eV)</text>
